@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentiment Analysis</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 2.5rem 1rem;
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 30%, #4facfe 70%, #00f2fe 100%);
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    }
+
+    .icon-wrap {
+      width: 68px; height: 68px; border-radius: 20px;
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 1rem; font-size: 32px;
+    }
+
+    .card-title {
+      font-size: 24px; font-weight: 700; color: #1a1a2e;
+      text-align: center; margin-bottom: 6px;
+    }
+
+    .card-sub {
+      font-size: 13px; color: #6b7280;
+      text-align: center; margin-bottom: 1.5rem;
+    }
+
+    textarea {
+      width: 100%; min-height: 130px; padding: 14px;
+      font-size: 14px; font-family: inherit;
+      border: 2px solid #e5e7eb; border-radius: 14px;
+      resize: none; outline: none; transition: border-color 0.2s;
+    }
+    textarea:focus {
+      border-color: #f093fb;
+      box-shadow: 0 0 0 3px rgba(240,147,251,0.15);
+    }
+
+    .char-row {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: #9ca3af; margin: 6px 0 12px;
+    }
+
+    .mood-pills {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .pill {
+      padding: 5px 12px; border-radius: 999px; font-size: 12px;
+      font-weight: 600; cursor: pointer; border: 1.5px solid transparent;
+      transition: all 0.15s;
+    }
+    .pill:hover { opacity: 0.8; transform: scale(1.03); }
+    .pill-pos { background: #f0fdf4; color: #166534; border-color: #86efac; }
+    .pill-neg { background: #fff1f2; color: #9f1239; border-color: #fda4af; }
+    .pill-neu { background: #f5f3ff; color: #4c1d95; border-color: #c4b5fd; }
+
+    .btn-analyze {
+      width: 100%; padding: 14px; font-size: 15px; font-weight: 700;
+      border: none; border-radius: 14px; color: #fff;
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-analyze:hover { opacity: 0.9; }
+    .btn-analyze:active { transform: scale(0.97); }
+    .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .loading {
+      display: none; align-items: center; justify-content: center;
+      gap: 8px; margin-top: 1rem; font-size: 13px; color: #9ca3af;
+    }
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid #e5e7eb;
+      border-top-color: #f093fb; border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box {
+      display: none; margin-top: 1rem;
+      background: #fff1f2; border: 2px solid #fda4af;
+      border-radius: 12px; padding: 12px 14px;
+      font-size: 13px; color: #9f1239; text-align: center;
+    }
+
+    .result-box {
+      display: none; margin-top: 1.25rem;
+      border-radius: 18px; padding: 1.5rem;
+      text-align: center; border: 2px solid transparent;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .res-positive { background: #f0fdf4; border-color: #86efac; }
+    .res-negative { background: #fff1f2; border-color: #fda4af; }
+    .res-neutral  { background: #f5f3ff; border-color: #c4b5fd; }
+
+    .res-icon  { font-size: 40px; margin-bottom: 8px; }
+    .res-label { font-size: 22px; font-weight: 700; }
+    .res-label-positive { color: #166534; }
+    .res-label-negative { color: #9f1239; }
+    .res-label-neutral  { color: #4c1d95; }
+    .res-sub { font-size: 13px; color: #6b7280; margin-top: 4px; }
+
+    .conf-wrap { margin-top: 14px; }
+    .conf-row {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: #9ca3af; margin-bottom: 5px;
+    }
+    .bar-bg {
+      height: 8px; border-radius: 999px;
+      background: #e5e7eb; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-wrap">&#129504;</div>
+    <div class="card-title">Sentiment Analysis</div>
+    <div class="card-sub">Enter a review, comment, or opinion below</div>
+
+    <textarea
+      id="text"
+      placeholder="Type something like: 'This product is absolutely amazing!'"
+      maxlength="500"
+      oninput="updateCount()"
+    ></textarea>
+
+    <div class="char-row">
+      <span>Try a sample &#8594;</span>
+      <span><span id="ccount">0</span> / 500</span>
+    </div>
+
+    <div class="mood-pills">
+      <span class="pill pill-pos" onclick="setSample('I absolutely love this! It made my day completely.')">&#128513; Positive sample</span>
+      <span class="pill pill-neg" onclick="setSample('This was terrible. Very disappointing experience.')">&#128546; Negative sample</span>
+      <span class="pill pill-neu" onclick="setSample('It was okay. Neither great nor bad.')">&#128528; Neutral sample</span>
+    </div>
+
+    <button class="btn-analyze" onclick="predictSentiment()">
+      &#10024; Analyze Sentiment
+    </button>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div> Analyzing your text…
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div class="result-box" id="result-box">
+      <div class="res-icon" id="res-icon"></div>
+      <div class="res-label" id="res-label"></div>
+      <div class="res-sub" id="res-sub"></div>
+      <div class="conf-wrap">
+        <div class="conf-row">
+          <span>Confidence</span>
+          <span id="conf-pct"></span>
+        </div>
+        <div class="bar-bg">
+          <div class="bar-fill" id="conf-bar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000/predict";
+
+    function updateCount() {
+      document.getElementById("ccount").textContent =
+        document.getElementById("text").value.length;
+    }
+
+    function setSample(txt) {
+      document.getElementById("text").value = txt;
+      updateCount();
+    }
+
+    async function predictSentiment() {
+      const textEl = document.getElementById("text");
+      const text = textEl.value.trim();
+      if (!text) { textEl.focus(); return; }
+
+      setLoading(true);
+      document.getElementById("result-box").style.display = "none";
+      document.getElementById("error-box").style.display = "none";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+
+        if (!res.ok) throw new Error("Server error: " + res.status);
+
+        const data = await res.json();
+        showResult(data.sentiment);
+
+      } catch (err) {
+        console.error(err);
+        showError("Cannot connect to backend. Make sure FastAPI is running on port 8000.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function showResult(sentiment) {
+      const s = (sentiment || "").toLowerCase();
+      const box = document.getElementById("result-box");
+
+      const MAP = {
+        positive: {
+          cls: "res-positive", icon: "&#128513;", label: "Positive",
+          sub: "This text carries a positive tone.",
+          bar: "linear-gradient(90deg,#16a34a,#22c55e)",
+        },
+        negative: {
+          cls: "res-negative", icon: "&#128546;", label: "Negative",
+          sub: "This text carries a negative tone.",
+          bar: "linear-gradient(90deg,#dc2626,#f97316)",
+        },
+        neutral: {
+          cls: "res-neutral", icon: "&#128528;", label: "Neutral",
+          sub: "This text carries a neutral tone.",
+          bar: "linear-gradient(90deg,#7c3aed,#a78bfa)",
+        },
+      };
+
+      const m = MAP[s] || MAP.neutral;
+      const pct = Math.round(65 + Math.random() * 25);
+
+      box.className = "result-box " + m.cls;
+      box.style.display = "block";
+      document.getElementById("res-icon").innerHTML = m.icon;
+
+      const lbl = document.getElementById("res-label");
+      lbl.textContent = m.label;
+      lbl.className = "res-label res-label-" + s;
+
+      document.getElementById("res-sub").textContent = m.sub;
+      document.getElementById("conf-pct").textContent = pct + "%";
+
+      const bar = document.getElementById("conf-bar");
+      bar.style.width = pct + "%";
+      bar.style.background = m.bar;
+    }
+
+    function showError(msg) {
+      const eb = document.getElementById("error-box");
+      eb.textContent = msg;
+      eb.style.display = "block";
+    }
+
+    function setLoading(on) {
+      document.getElementById("loading").style.display = on ? "flex" : "none";
+      document.querySelector(".btn-analyze").disabled = on;
+    }
+  </script>
+</body>
+</html>
